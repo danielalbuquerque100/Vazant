@@ -210,7 +210,7 @@ const UI = {
   },
   closeMenu() { this.closePanel(); G.mode = 'play'; this.forgeDraft = null; },
   renderMenu() {
-    const tabs = [['ficha', 'Ficha'], ['mapa', 'Mapa'], ['diario', 'Diário'], ['refugio', 'Refúgio'], ['forja', 'Forja'], ['save', 'Progresso'], ['controles', 'Controles']];
+    const tabs = [['ficha', 'Ficha'], ['mapa', 'Mapa'], ['diario', 'Diário'], ['refugio', 'Refúgio'], ['forja', 'Forja'], ['ajuda', 'Como jogar'], ['save', 'Progresso'], ['controles', 'Controles']];
     let body = '';
     try { body = this['tab_' + this.menuTab](); } catch (e) { body = '<p>Erro ao abrir.</p>'; console.error(e); }
     this.panel(`<div class="tabs">${tabs.map(([k, n]) => `<button data-t="${k}" class="${this.menuTab === k ? 'on' : ''}">${n}</button>`).join('')}<button id="mClose" style="margin-left:auto">Fechar (Esc)</button></div><div id="tabBody">${body}</div>`);
@@ -220,6 +220,7 @@ const UI = {
     if (this.menuTab === 'forja') this.bindForge();
     if (this.menuTab === 'refugio') this.bindRefugio();
     if (this.menuTab === 'save') bindSavePanel();
+    if (this.menuTab === 'ajuda' && this.bindAjuda) this.bindAjuda();
   },
   tab_ficha() {
     const o = ORIGINS[G.origin], a = G.attrs; const names = { for: 'Força', agi: 'Agilidade', vig: 'Vigor', men: 'Mente', pre: 'Presença', eco: 'Eco' };
