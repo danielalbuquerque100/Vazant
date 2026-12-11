@@ -144,7 +144,7 @@ function placeSurvivors() {
 function openDoor(silent) {
   const m = MAPS.leito; tset(m, 58, 34, T.RUINF); tset(m, 58, 35, T.RUINF); if (m.cv) { redrawTile(m, 58, 34); redrawTile(m, 58, 35); }
   const d = m.objs.find(o => o.id === 'comporta'); if (d) d.gone = true;
-  if (!silent) { cam.shake = 0.6; SFX.boom(); toast('A comporta se abre.', 'region'); }
+  if (!silent) { cam.shake = 0.25; SFX.boom(); toast('A comporta se abre.', 'region'); }
 }
 
 // ================= JOGADOR =================
@@ -167,7 +167,8 @@ function updatePlayer(dt) {
   const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
   const blocking = held('k') || mouse.r || pad.b[4] || pad.b[6] || touch.btn.block;
   if (blocking && P.blockT < 0) P.blockT = 0; else if (!blocking) P.blockT = -1; else P.blockT += dt;
-  const running = (held('shift') || pad.b[10] || touch.run) && P.st > 0 && ml > 0.1 && !blocking;
+  if (P.st <= 0) P.tired = true; else if (P.tired && P.st > stat('st') * 0.25) P.tired = false;
+  const running = (held('shift') || pad.b[10] || touch.run || touch.edge) && !P.tired && ml > 0.1 && !blocking;
   // rolamento
   if (P.rollT > 0) {
     P.rollT -= dt; moveEnt(P, P.rdx * COMBAT.rollSpeed * dt, P.rdy * COMBAT.rollSpeed * dt);
@@ -185,7 +186,7 @@ function updatePlayer(dt) {
     }
     let spd = stat('spd') * (running ? 1.55 : 1) * (blocking ? 0.45 : 1) * (tileAtPx(P.x, P.y) === T.SALT ? 0.92 : 1);
     if (ml > 0.1) { moveEnt(P, mx * spd * dt, my * spd * dt); P.walk += dt * (running ? 12 : 8); P.aimx = mx / Math.max(ml, 0.01); P.aimy = my / Math.max(ml, 0.01); if (Math.abs(mx) > Math.abs(my)) P.dir = mx < 0 ? 2 : 3; else P.dir = my < 0 ? 1 : 0; } else P.walk = 0;
-    if (running) P.st -= 22 * dt; else P.st = Math.min(stat('st'), P.st + (blocking ? 8 : 20) * dt);
+    if (running) P.st -= (UI.touchOn ? 14 : 22) * dt; else P.st = Math.min(stat('st'), P.st + (blocking ? 8 : 20) * dt);
     if (act('attack') && P.atkCd <= 0) meleeAttack();
     for (let i = 0; i < 3; i++) if (act('t' + (i + 1))) startTech(i);
   }
@@ -237,7 +238,7 @@ function fireTech(i) {
   G.stats.casts++; G.skills.eco += 1;
   addMare(techMare(t), t.name);
   if (Math.random() < techFail(t)) { // falhou
-    P.hp -= 2; P.hurt = 0.3; float(P.x, P.y - 14, 'falhou!', '#ff8a7a'); addMare(0.4); SFX.hurt(); cam.shake = 0.3; toast(`${t.name} saiu do controle e machucou você.`, 'bad'); if (P.hp <= 0) playerDie(); return;
+    P.hp -= 2; P.hurt = 0.3; float(P.x, P.y - 14, 'falhou!', '#ff8a7a'); addMare(0.4); SFX.hurt(); cam.shake = 0.12; toast(`${t.name} saiu do controle e machucou você.`, 'bad'); if (P.hp <= 0) playerDie(); return;
   }
   const vm = 1 + (t.ver - 0.1) * 0.6; const [ax, ay] = aimDir(); SFX.eco(); P.ecoGlow = 0.5;
   if (t.form === 'agulha') {
@@ -291,7 +292,7 @@ function damageEnemy(e, dmg, src, kx, ky) {
   if (e.dead || e.sleep) return;
   if (e.def.boss) { dmg *= bossResist(src); bossAdapt(src, dmg); }
   dmg = Math.round(dmg * 10) / 10; e.hp -= dmg; e.hitFlash = 0.12; knock(e, kx, ky); e.alert = 3; if (e.state === 'idle' || e.state === 'wander') e.state = 'chase';
-  float(e.x, e.y - 12, String(Math.max(1, Math.round(dmg))), src === 'golpe' ? '#fff' : PAL.eco); SFX.hit(); cam.shake = Math.max(cam.shake, 0.08);
+  float(e.x, e.y - 12, String(Math.max(1, Math.round(dmg))), src === 'golpe' ? '#fff' : PAL.eco); SFX.hit();
   if (e.hp <= 0) killEnemy(e);
 }
 function killEnemy(e) {
@@ -353,7 +354,7 @@ function hurtPlayer(dmg, src) {
   }
   if (P.shield) { const a = Math.min(P.shield.hp, dmg); P.shield.hp -= a; dmg -= a; float(P.x, P.y - 14, 'escudo', PAL.eco); if (dmg <= 0.01) { P.inv = 0.25; return; } }
   dmg = Math.max(0.5, Math.round(dmg * 10) / 10);
-  P.hp -= dmg; P.hurt = 0.3; P.inv = COMBAT.iframes; cam.shake = 0.25; SFX.hurt();
+  P.hp -= dmg; P.hurt = 0.3; P.inv = COMBAT.iframes; cam.shake = Math.max(cam.shake, dmg >= 3 ? 0.18 : 0); SFX.hurt();
   moveEnt(P, dx / d * 10, dy / d * 10); float(P.x, P.y - 14, '-' + dmg, '#ff8a7a');
   if (src && src.def && src.def.mare) addMare(src.def.mare);
   if (P.hp > 0 && P.hp < stat('maxhp') * 0.3 && !P.scarredRest && dmg >= 2) { const pool = SCARS.filter(s => !G.scars.includes(s.id)); if (pool.length) { const s = pool[Math.floor(Math.random() * pool.length)]; G.scars.push(s.id); P.scarredRest = true; toast(`Cicatriz: ${s.name}. ${s.fx}.`, 'bad'); P.hp = Math.min(P.hp, stat('maxhp')); } }
@@ -366,7 +367,7 @@ function bossResist(src) { return G.learned.includes(src) ? (src === 'agulha' ? 
 function bossAdapt(src, amt) { G.adapt[src] = (G.adapt[src] || 0) + amt; }
 function updateBoss(e, dt) {
   const dx = P.x - e.x, dy = P.y - e.y, d = Math.hypot(dx, dy) || 1;
-  if (e.sleep) { if (d < 110) { e.sleep = false; e.state = 'chase'; G.flags.boss_luta = true; UI.bossBar(true); toast('O Guardião da Comporta acorda.', 'region'); SFX.boom(); cam.shake = 0.5; closeArena(true); } return; }
+  if (e.sleep) { if (d < 110) { e.sleep = false; e.state = 'chase'; G.flags.boss_luta = true; UI.bossBar(true); toast('O Guardião da Comporta acorda.', 'region'); SFX.boom(); cam.shake = 0.25; closeArena(true); } return; }
   e.learnT = (e.learnT || 8) - dt;
   if (e.learnT <= 0 && G.learned.length < 2) {
     e.learnT = 7; const best = Object.keys(G.adapt).filter(k => !G.learned.includes(k)).sort((a, b) => G.adapt[b] - G.adapt[a])[0];
@@ -389,7 +390,7 @@ function updateBoss(e, dt) {
       if (d > 30) { moveEnt(e, dx / d * e.def.spd * dt, dy / d * e.def.spd * dt); e.walk += dt * 4; }
       break; }
     case 'wind': if (e.t <= 0) {
-      if (e.atk === 'slam' || e.atk === 'spin') { const rad = e.atk === 'slam' ? 36 : 30; FX.push({ type: 'ring', x: e.x, y: e.y + 4, r: rad, t: 0.3, max: 0.3, c: '#ff8a7a' }); cam.shake = 0.35; SFX.boom(); if (d < rad + P.r) hurtPlayer(e.atk === 'slam' ? 4 : 3, e); e.state = 'recover'; e.t = 0.6; e.cd = e.atk === 'spin' ? 0.9 : 1.3; }
+      if (e.atk === 'slam' || e.atk === 'spin') { const rad = e.atk === 'slam' ? 36 : 30; FX.push({ type: 'ring', x: e.x, y: e.y + 4, r: rad, t: 0.3, max: 0.3, c: '#ff8a7a' }); cam.shake = 0.2; SFX.boom(); if (d < rad + P.r) hurtPlayer(e.atk === 'slam' ? 4 : 3, e); e.state = 'recover'; e.t = 0.6; e.cd = e.atk === 'spin' ? 0.9 : 1.3; }
       else if (e.atk === 'charge') { e.state = 'lunge'; e.t = 0.55; e.hitThis = false; }
       else if (e.atk === 'wave') { for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + animT; PROJ.push({ x: e.x, y: e.y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, life: 2, dmg: 2, src: 'onda', friendly: false, r: 3, mare: 0.15 }); } SFX.eco(); e.state = 'recover'; e.t = 0.8; e.cd = 1.6; }
     } break;
@@ -400,7 +401,7 @@ function updateBoss(e, dt) {
 }
 function closeArena(close) { const m = MAPS.leito; const v = close ? T.DOOR : T.RUINF; tset(m, 58, 34, v); tset(m, 58, 35, v); redrawTile(m, 58, 34); redrawTile(m, 58, 35); }
 function bossDefeated(e) {
-  G.bossDead = true; UI.bossBar(false); closeArena(false); addMark('Derrotou o Guardião da Comporta'); cam.shake = 0.8; SFX.boom();
+  G.bossDead = true; UI.bossBar(false); closeArena(false); addMark('Derrotou o Guardião da Comporta'); cam.shake = 0.35; SFX.boom();
   const f = M.objs.find(o => o.id === 'mem_fundo'); if (f) f.hidden = false;
   toast('O Guardião desaba. Algo brilha onde ele dormia.', 'region'); diary('Derrotei o Guardião. Há uma memória no fundo da sala da comporta.', true);
 }
@@ -502,11 +503,11 @@ function drawSprite(img, x, y, flash) {
 }
 function render() {
   // câmera
-  const tx = P.x - VW / 2, ty = P.y - VH / 2;
-  cam.x += (tx - cam.x) * 0.15; cam.y += (ty - cam.y) * 0.15;
+  // câmera presa ao pixel do personagem: mundo e personagem andam juntos, sem tremer
+  cam.x = Math.round(P.x) - (VW >> 1); cam.y = Math.round(P.y) - (VH >> 1);
   cam.x = Math.max(0, Math.min(M.w * 16 - VW, cam.x)); cam.y = Math.max(0, Math.min(M.h * 16 - VH, cam.y));
-  let sx = 0, sy = 0; if (cam.shake > 0) { sx = (Math.random() - 0.5) * 6 * cam.shake; sy = (Math.random() - 0.5) * 6 * cam.shake; }
-  const cx = Math.round(cam.x + sx), cy = Math.round(cam.y + sy);
+  let sx = 0, sy = 0; if (cam.shake > 0.05) { const m = Math.min(3, 8 * cam.shake); sx = Math.round((Math.random() - 0.5) * m); sy = Math.round((Math.random() - 0.5) * m); }
+  const cx = cam.x + sx, cy = cam.y + sy;
   ctx.fillStyle = PAL.void; ctx.fillRect(0, 0, VW, VH);
   ctx.drawImage(M.cv, cx, cy, VW, VH, 0, 0, VW, VH);
   ctx.save(); ctx.translate(-cx, -cy);
@@ -641,7 +642,7 @@ function bossReset() { }
 let last = performance.now();
 function loop(now) {
   if (now < last) last = now - 16;
-  if (now - last < 14) { requestAnimationFrame(loop); return; } // telas de 90/120 Hz: no máximo ~60 quadros por segundo
+  if (now - last < 10) { requestAnimationFrame(loop); return; } // telas de 120 Hz ou mais: no máximo ~60-72 quadros; 90 Hz roda liso
   const dt = Math.min(0.05, (now - last) / 1000); last = now; animT += dt;
   pollPad(); mouse.idle = (mouse.idle || 0) + dt;
   if (G && M) {
@@ -653,7 +654,7 @@ function loop(now) {
         const o = nearestInteract(); UI.prompt(o ? interactLabel(o) : '');
         if (o && act('use')) doInteract(o);
       }
-      cam.shake = Math.max(0, cam.shake - dt);
+      cam.shake = Math.max(0, cam.shake - dt * 1.6);
     } else UI.input();
     render(); UI.hud(dt);
   } else { titleRender(dt); if (padP(0) || padP(9)) { const b = document.getElementById('bNew'); if (b && document.getElementById('titleOv').style.display !== 'none') b.click(); } }

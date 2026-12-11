@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Vazante">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" type="image/png" href="icon-192.png">
 <script>if (!/(^|\.)claude\.(ai|site)$|claudeusercontent|anthropic/.test(location.hostname)) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.appendChild(l); }</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,7 +18,7 @@
 <style>
 :root{color-scheme:dark;--bg:#07090d;--ink:#e8dcb8;--dim:#a8946a;--eco:#5ff6ff;--eco2:#2ec4d6;--panel:#11161e;--line:#2b3644;--red:#c8433a;--good:#9fe0a0;--gold:#e0b24a}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 'Pixelify Sans',ui-monospace,monospace;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 #view{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;overflow:hidden}
 body.touch #wrap{position:fixed;left:0;top:0;transform:none}
 #wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);}
@@ -59,6 +59,8 @@ button.pri{background:#123a40;border-color:var(--eco2)}
 .panel.on{display:flex}
 .box{background:var(--panel);border:2px solid var(--line);width:min(100%,860px);max-height:100%;overflow:auto;padding:16px 18px}
 h1,h2,h3{margin:0 0 8px;font-weight:700;line-height:1.05}
+h1,h2,h3,h4,.tabs button,.toast.region,.px{font-family:'Pixelify Sans',ui-monospace,monospace}
+#dlg .txt{font-size:clamp(16px,2.2vw,19px);line-height:1.6}
 h2{font-size:clamp(20px,3vw,30px)}h3{font-size:18px;color:var(--eco)}
 p{margin:0 0 10px}
 .dim{color:var(--dim)}
@@ -126,14 +128,20 @@ input[type=text]{font:inherit;font-size:16px;background:#0b1016;color:var(--ink)
 #touch button.hot{border-color:var(--eco);background:#123a40cc;box-shadow:0 0 10px #5ff6ff66}
 #touch button.off{opacity:.3}
 #touch button.dn{background:#2ec4d655}
-#stick{position:absolute;border-radius:50%;background:#ffffff12;border:2px solid #ffffff30;touch-action:none}
+#stick{position:absolute;border-radius:50%;background:#ffffff12;border:2px solid #ffffff30;touch-action:none;pointer-events:none!important;z-index:1;opacity:.35;transition:opacity .15s}
+#stick.live{opacity:1;transition:none}
+#szone{position:fixed;left:0;top:0;width:50vw;height:100vh;z-index:0;touch-action:none}
+#ttop,#tbtns{z-index:2}
 #knob{position:absolute;left:50%;top:50%;width:42%;aspect-ratio:1;border-radius:50%;background:#ffffff38;border:2px solid #ffffff55;transform:translate(-50%,-50%);pointer-events:none}
 #ttop{position:absolute;display:flex;gap:6px}
 #ttop button{min-height:40px;padding:2px 6px;font-size:14px;background:#ffffff14;flex:1;line-height:1.05;white-space:normal}
 #ttop .fsB{flex:1.1;border-color:#5ff6ff88;color:#bff9ff}
 body.fs #ttop .fsB,#title .fsB.fsOn{border-color:#e0b24a88;color:#f2d38a}
 .fsB.nofs{display:none!important}
-#tbtns{position:absolute;display:grid;gap:8px;grid-template-areas:"e1 e2 e3" "bl at at" "ro at at" "us us us"}
+#tbtns{position:absolute;display:grid;gap:8px;grid-template-areas:"e1 e2 e3" "bl at at" "ro at at" "ru us us"}
+#tbtns [data-b=run]{grid-area:ru;font-size:14px;border-color:#e0b24a88}
+#stick.run{border-color:var(--eco);box-shadow:0 0 12px #5ff6ff55}
+#stick.run #knob{background:#5ff6ff55;border-color:var(--eco)}
 #tbtns button{padding:0 2px;font-size:13px;background:#ffffff16;border-color:#ffffff38;line-height:1.05;overflow:hidden}
 #tbtns [data-b=t1]{grid-area:e1}#tbtns [data-b=t2]{grid-area:e2}#tbtns [data-b=t3]{grid-area:e3}
 #tbtns [data-b=block]{grid-area:bl;border-radius:50%}#tbtns [data-b=roll]{grid-area:ro;border-radius:50%}
@@ -172,6 +180,8 @@ body.touch .box{width:100%;height:100%;max-height:100%;border:none;padding:12px 
 body.touch .tabs{flex-wrap:nowrap;overflow-x:auto;position:sticky;top:-12px;background:var(--panel);padding:6px 0;z-index:2;touch-action:pan-x}
 body.touch .tabs button{flex:none;min-height:44px}
 body.touch #title h1{font-size:clamp(40px,14vw,90px)}
+#title h1.logo{margin:0;line-height:0;text-shadow:none}#title h1.logo img{width:clamp(250px,72vw,620px);height:auto;image-rendering:pixelated;filter:drop-shadow(0 0 14px #5ff6ff33)}
+body.touch #title h1.logo img{width:min(84vw,520px)}
 body.touch .grid2{grid-template-columns:1fr}
 body.touch .orig{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .rhead{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;margin:4px 0 10px}
@@ -205,9 +215,10 @@ body.touch .orig{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
   <div class="ov" id="toasts"></div>
   </div>
   <div id="touch">
+    <div id="szone"></div>
     <div id="stick"><div id="knob"></div></div>
-    <div id="ttop"><button data-b="menu">Menu</button><button data-b="heal">Atadura</button><button data-b="oil" id="oilBtn">Lanterna</button><button data-b="run" id="runBtn">Correr</button><button class="fsB" id="fsBtn">Tela cheia</button></div>
-    <div id="tbtns">
+    <div id="ttop"><button data-b="menu">Menu</button><button data-b="heal">Atadura</button><button data-b="oil" id="oilBtn">Lanterna</button><button class="fsB" id="fsBtn">Tela cheia</button></div>
+    <div id="tbtns"><button data-b="run" id="runBtn">Correr</button>
       <button data-b="t1">Eco 1</button><button data-b="t2">Eco 2</button><button data-b="t3">Eco 3</button>
       <button data-b="block">Bloquear</button><button data-b="atk">Atacar</button><button data-b="roll">Rolar</button>
       <button data-b="use" id="useBtn">Falar / Pegar</button>
@@ -216,10 +227,10 @@ body.touch .orig{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
   <div class="ov"><div id="dlg"><canvas id="dlgP" width="48" height="48"></canvas><div style="flex:1;min-width:0"><div id="audbar">O Arquivo: confiança<div class="tbar"><u></u><i id="audI"></i></div></div><div class="who" id="dlgW"></div><div class="txt" id="dlgT"></div><div class="chs" id="dlgC"></div><div class="more" id="dlgM">Enter / clique para continuar</div></div></div></div>
   <div class="ov panel" id="pnl"><div class="box" id="pnlBox"></div></div>
   <div class="ov" id="titleOv"><div id="title">
-    <h1>VAZANTE</h1>
+    <h1 class="logo"><img src="logo.png" alt="VAZANTE" width="352" height="96"></h1>
     <div class="sub">Há 300 anos o mar recuou e nunca mais voltou. Você acorda numa vala de corpos na Costa de Sal, num corpo que não é seu.</div>
     <div class="btns"><button class="pri" id="bNew">Novo jogo</button><button id="bCont">Continuar</button><button id="bSave">Levar ou trazer progresso</button><button id="bCtl">Controles</button><button class="fsB" id="fsBtn2">Tela cheia</button></div>
-    <div class="foot">Versão 3 · Capítulo 1: Costa de Sal, o Refúgio e a primeira camada do Leito</div>
+    <div class="foot">Versão 3.0 · Capítulo 1: Costa de Sal, o Refúgio e a primeira camada do Leito</div>
   </div></div>
   <div id="fade"></div>
 </div>

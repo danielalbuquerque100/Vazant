@@ -283,7 +283,7 @@ const UI = {
   },
   tab_save() { return savePanelHTML(); },
   tab_controles() {
-    return (UI.touchOn ? `<h3>No celular</h3><ul><li>Bolinha da esquerda: andar. Toque em Correr para ligar ou desligar a corrida.</li><li>Atacar: segure para continuar batendo. A mira vai sozinha no inimigo mais perto.</li><li>Bloquear: segure. Solte e aperte de novo bem na hora do golpe para aparar.</li><li>Rolar: esquiva rápida, gasta fôlego.</li><li>Os três botões de cima são suas técnicas de Eco.</li><li>O botão comprido acende quando dá pra falar ou pegar alguma coisa.</li><li>A setinha ciano mostra o próximo objetivo. O ponto de exclamação amarelo marca gente que dá pra recrutar.</li></ul><p class="dim">Funciona em pé e deitado.</p>` : '') + `<div class="grid2"><div><h3>Teclado e mouse</h3>
+    return (UI.touchOn ? `<h3>No celular</h3><ul><li>Bolinha da esquerda: andar. Empurre até a borda pra correr (ela acende em ciano).</li><li>Correr, embaixo à direita: liga e desliga a corrida sem precisar segurar.</li><li>Correr gasta fôlego. Se acabar, você anda até recuperar um pouco.</li><li>Atacar: segure para continuar batendo. A mira vai sozinha no inimigo mais perto.</li><li>Bloquear: segure. Solte e aperte de novo bem na hora do golpe para aparar.</li><li>Rolar: esquiva rápida, gasta fôlego.</li><li>Os três botões de cima são suas técnicas de Eco.</li><li>O botão comprido acende quando dá pra falar ou pegar alguma coisa.</li><li>A setinha ciano mostra o próximo objetivo. O ponto de exclamação amarelo marca gente que dá pra recrutar.</li></ul><p class="dim">Funciona em pé e deitado.</p>` : '') + `<div class="grid2"><div><h3>Teclado e mouse</h3>
       <div class="kv"><span>Andar</span><span>WASD ou setas</span></div><div class="kv"><span>Correr</span><span>Shift</span></div><div class="kv"><span>Rolar (esquiva)</span><span>Espaço</span></div>
       <div class="kv"><span>Atacar</span><span>J ou clique</span></div><div class="kv"><span>Bloquear (segurar)</span><span>K ou botão direito</span></div><div class="kv"><span>Técnicas de Eco</span><span>1, 2, 3</span></div>
       <div class="kv"><span>Falar / pegar</span><span>E</span></div><div class="kv"><span>Atadura</span><span>H</span></div><div class="kv"><span>Encher lanterna</span><span>L</span></div><div class="kv"><span>Menu</span><span>Tab ou M</span></div><div class="kv"><span>Som liga/desliga</span><span>N</span></div></div>
@@ -381,12 +381,14 @@ function saveGameSafe() { try { saveGame(); } catch (e) { } }
 (function setupTouch() {
   const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   if (!isTouch) return; UI.touchOn = true; document.body.classList.add('touch'); $('dlgM').textContent = 'Toque para continuar';
-  const stick = $('stick'), knob = $('knob'); let sid = null;
-  const upd = (t) => { const r = stick.getBoundingClientRect(); let dx = (t.clientX - r.left - r.width / 2) / (r.width / 2), dy = (t.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } touch.mx = dx; touch.my = dy; knob.style.left = (50 + dx * 35) + '%'; knob.style.top = (50 + dy * 35) + '%'; };
-  stick.addEventListener('touchstart', e => { e.preventDefault(); AUDIO.unlock(); sid = e.changedTouches[0].identifier; upd(e.changedTouches[0]); }, { passive: false });
-  stick.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) upd(t); }, { passive: false });
-  const end = e => { for (const t of e.changedTouches) if (t.identifier === sid) { sid = null; touch.mx = touch.my = 0; knob.style.left = knob.style.top = '50%'; } };
-  stick.addEventListener('touchend', end); stick.addEventListener('touchcancel', end);
+  // joystick flutuante: nasce onde o dedo encosta, em qualquer ponto da metade esquerda da tela
+  const stick = $('stick'), knob = $('knob'), zone = $('szone'); let sid = null, ox = 0, oy = 0, rad = 50;
+  const upd = (t) => { let dx = (t.clientX - ox) / rad, dy = (t.clientY - oy) / rad; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } touch.mx = dx; touch.my = dy; const edge = Math.hypot(dx, dy) > 0.88; if (edge !== !!touch.edge) { touch.edge = edge; stick.classList.toggle('run', edge); } knob.style.left = (50 + dx * 35) + '%'; knob.style.top = (50 + dy * 35) + '%'; };
+  const place = (t) => { const size = stick.offsetWidth || 120, tr = $('touch').getBoundingClientRect(); rad = size / 2; ox = Math.max(rad, Math.min(innerWidth / 2, t.clientX)); oy = Math.max(rad, Math.min(innerHeight - rad, t.clientY)); stick.style.left = (ox - tr.left - rad) + 'px'; stick.style.top = (oy - tr.top - rad) + 'px'; stick.style.bottom = 'auto'; stick.classList.add('live'); };
+  zone.addEventListener('touchstart', e => { e.preventDefault(); AUDIO.unlock(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; place(t); upd(t); }, { passive: false });
+  zone.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) upd(t); }, { passive: false });
+  const end = e => { for (const t of e.changedTouches) if (t.identifier === sid) { sid = null; touch.mx = touch.my = 0; touch.edge = false; stick.classList.remove('run', 'live'); stick.style.left = stick.style.top = stick.style.bottom = ''; knob.style.left = knob.style.top = '50%'; } };
+  zone.addEventListener('touchend', end); zone.addEventListener('touchcancel', end);
   for (const b of document.querySelectorAll('#touch [data-b]')) {
     const k = b.dataset.b;
     b.addEventListener('touchstart', e => { e.preventDefault(); AUDIO.unlock(); if (k === 'block') touch.btn.block = true; else if (k === 'run') { touch.run = !touch.run; b.classList.toggle('hot', touch.run); } else touch.btn[k] = 1; b.classList.add('dn'); }, { passive: false });
@@ -400,26 +402,35 @@ function setView(w, h) {
   if (w === VW && h === VH && cv.width === w) return;
   VW = w; VH = h; cv.width = w; cv.height = h; light.width = w; light.height = h; ctx.imageSmoothingEnabled = false; storm.parts = [];
 }
+// escala inteira: cada pixel do jogo vira um bloco exato de pixels da tela (sem colunas tortas que tremem ao rolar)
+function fitInt(w, h, wantW, wantH) {
+  const dpr = window.devicePixelRatio || 1, dw = Math.round(w * dpr), dh = Math.round(h * dpr);
+  const k = Math.max(1, Math.round(wantW ? dw / wantW : dh / wantH));
+  const gw = Math.max(160, Math.floor(dw / k)), gh = Math.max(120, Math.floor(dh / k));
+  setView(gw, gh);
+  const cw = gw * k / dpr, ch = gh * k / dpr;
+  cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; cv.style.marginLeft = Math.floor((w - cw) / 2) + 'px'; cv.style.marginTop = Math.floor((h - ch) / 2) + 'px';
+}
 function resize() {
   const w = innerWidth, h = innerHeight, wr = $('wrap'), view = $('view'), tc = $('touch');
   if (!UI.touchOn) {
     setView(384, 216); const s = Math.min(w / 384, h / 216);
     wr.style.width = Math.floor(384 * s) + 'px'; wr.style.height = Math.floor(216 * s) + 'px';
-    view.style.cssText = ''; return;
+    view.style.cssText = ''; cv.style.width = cv.style.height = cv.style.marginLeft = cv.style.marginTop = ''; return;
   }
   wr.style.width = w + 'px'; wr.style.height = h + 'px';
   if (h > w) { // em pé: jogo em cima, controles embaixo
     const playing = tc.classList.contains('on'); const deck = playing ? Math.round(Math.min(Math.max(h * 0.4, 270), 380)) : 0; const vh = h - deck;
     tc.className = (tc.classList.contains('on') ? 'on ' : '') + 'deck'; tc.style.height = deck + 'px';
     view.style.cssText = `left:0;top:0;width:${w}px;height:${vh}px`;
-    const s = w / 224; setView(224, vh / s);
+    fitInt(w, vh, 224, 0);
     document.body.classList.remove('land'); const st = $('stick'), size = Math.min(w * 0.40, deck - 80); st.style.width = st.style.height = size + 'px';
     const cell = Math.min(58, (w * 0.52 - 16) / 3), row = Math.min(64, (deck - 70) / 4.2);
     $('tbtns').style.gridTemplateColumns = `repeat(3,${cell}px)`; $('tbtns').style.gridTemplateRows = `${row * 0.8}px ${row}px ${row}px ${row * 0.8}px`;
   } else { // deitado: controles por cima
     tc.className = (tc.classList.contains('on') ? 'on ' : '') + 'over'; tc.style.height = '';
     view.style.cssText = `left:0;top:0;width:${w}px;height:${h}px`;
-    document.body.classList.add('land'); const s = h / 208; setView(w / s, 208);
+    document.body.classList.add('land'); fitInt(w, h, 0, 208);
     const st = $('stick'), size = Math.min(h * 0.42, 170); st.style.width = st.style.height = size + 'px';
     const cell = Math.min(58, h * 0.14), row = Math.min(58, h * 0.15);
     $('tbtns').style.gridTemplateColumns = `repeat(3,${cell}px)`; $('tbtns').style.gridTemplateRows = `${row * 0.75}px ${row}px ${row}px ${row * 0.75}px`;
